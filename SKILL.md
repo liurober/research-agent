@@ -128,3 +128,73 @@ notebooklm list --json
 ```
 
 Find the entry matching `notebook_id` and extract its `url` field.
+
+---
+
+## Phase 3 — Obsidian Note
+
+### 3.1 Classify the domain
+Based on the topic, freely determine the best single-word or short domain name for the folder (e.g., Finance, Technology, Biology, History, Psychology). Use your judgment — no fixed list.
+
+### 3.2 Build the sources JSON
+Format the curated sources list as a JSON array for the CLI argument:
+```
+'[["Title 1", "https://url1.com"], ["Title 2", "https://url2.com"], ...]'
+```
+
+### 3.3 Generate tags
+Create 3–6 concise lowercase tags that describe the topic's domain, subtopic, and key themes. Example for "Dark Pool Trading": `trading, finance, markets, institutional, liquidity`
+
+### 3.4 Write the Obsidian note
+
+```bash
+cd "/Users/robertliu/Documents/Claude Code Projects/research-agent/src"
+python obsidian_writer.py \
+  --vault "/Users/robertliu/Library/Mobile Documents/iCloud~md~obsidian/Documents/Rob's Valut/Research" \
+  --topic "{topic}" \
+  --domain "{domain}" \
+  --summary "{2-3 sentence plain-English summary of the topic}" \
+  --tags "{tag1},{tag2},{tag3}" \
+  --concepts "{concept1},{concept2},{concept3}" \
+  --sources '{sources_json}' \
+  --notebook-url "{notebook_url}" \
+  --downloads-dir "~/Research/{domain}/{slug}/"
+```
+
+The script will:
+- Create the domain folder if it doesn't exist
+- Write the note to `Research/{domain}/{slug}.md`
+- Inject backlinks into all existing notes in the same domain folder
+- Print the note path on success
+
+---
+
+## Phase 4 — Completion Report
+
+Print a summary to the terminal:
+
+```
+✅ Research complete: {topic}
+
+📓 NotebookLM notebook: {notebook_url}
+📁 Obsidian note: Research/{domain}/{slug}.md
+📥 Downloads saved to: ~/Research/{domain}/{slug}/
+   • audio-overview.mp3
+   • video-overview.mp4
+   • slides.pdf / slides.pptx
+   • study-guide.md
+   • report.md
+⏱  Total time: {elapsed}
+```
+
+---
+
+## Error Handling
+
+| Situation | Action |
+|---|---|
+| `notebooklm status` shows auth error | Stop. Tell user: "Run `notebooklm login` and try again." |
+| A source URL is broken or paywalled | Log: "Skipping [url] — unreachable". Continue with remaining sources. |
+| Fewer than 5 valid sources found | Warn: "Only found {n} sources. Continue? (y/n)" and wait. |
+| `notebooklm artifact wait` times out | Log: "Timeout waiting for {type}. Skipping download." Note it in the completion report. |
+| `obsidian_writer.py` fails | Print the Python error. Tell user: "Note writing failed — check the vault path and try running the command manually." |
