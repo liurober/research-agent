@@ -1,5 +1,9 @@
 import re
 import os
+import sys
+import json
+import argparse
+from datetime import date as dt
 
 
 def slugify(text: str) -> str:
@@ -79,3 +83,77 @@ notebooklm: {notebook_url}
 
 {outputs_block}
 {related_block}"""
+
+
+def write_note(domain_folder: str, slug: str, content: str) -> str:
+    """Write note content to domain_folder/slug.md. Returns the full path."""
+    path = os.path.join(domain_folder, f"{slug}.md")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(content)
+    return path
+
+
+def inject_backlink(note_path: str, slug: str) -> None:
+    """Add [[slug]] to the Related Notes section of an existing note. No-op if already present."""
+    with open(note_path, "r", encoding="utf-8") as f:
+        content = f.read()
+
+    link = f"[[{slug}]]"
+    if link in content:
+        return
+
+    if "## Related Notes" in content:
+        content = content.replace(
+            "## Related Notes",
+            f"## Related Notes\n- {link}",
+            1,
+        )
+    else:
+        content = content.rstrip() + f"\n\n## Related Notes\n- {link}\n"
+
+    with open(note_path, "w", encoding="utf-8") as f:
+        f.write(content)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Write a research note to Obsidian")
+    parser.add_argument("--vault", required=True, help="Path to Obsidian vault Research/ root")
+    parser.add_argument("--topic", required=True)
+    parser.add_argument("--domain", required=True, help="Domain folder name, e.g. Finance")
+    parser.add_argument("--summary", required=True)
+    parser.add_argument("--tags", required=True, help="Comma-separated tags")
+    parser.add_argument("--concepts", required=True, help="Comma-separated key concepts")
+    parser.add_argument("--sources", required=True, help='JSON array of [title, url] pairs')
+    parser.add_argument("--notebook-url", required=True)
+    parser.add_argument("--downloads-dir", required=True)
+    args = parser.parse_args()
+
+    domain_folder = resolve_domain_folder(args.vault, args.domain)
+    slug = slugify(args.topic)
+    related = find_related_notes(domain_folder, exclude_slug=slug)
+
+    content = build_note_content(
+        topic=args.topic,
+        date=dt.today().isoformat(),
+        tags=[t.strip() for t in args.tags.split(",")],
+        summary=args.summary,
+        key_concepts=[c.strip() for c in args.concepts.split(",")],
+        sources=json.loads(args.sources),
+        notebook_url=args.notebook_url,
+        downloads_dir=args.downloads_dir,
+        related_slugs=related,
+    )
+
+    note_path = write_note(domain_folder, slug, content)
+
+    for related_slug in related:
+        related_path = os.path.join(domain_folder, f"{related_slug}.md")
+        if os.path.exists(related_path):
+            inject_backlink(related_path, slug)
+
+    print(f"Note written: {note_path}")
+    print(f"Backlinks injected into: {related}")
+
+
+if __name__ == "__main__":
+    main()

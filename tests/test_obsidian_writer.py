@@ -74,3 +74,31 @@ def test_build_note_content_no_related_notes():
         related_slugs=[],
     )
     assert "## Related Notes" not in note
+
+from obsidian_writer import write_note, inject_backlink
+
+def test_write_note_creates_file(tmp_path):
+    write_note(str(tmp_path), "dark-pool-trading", "# content here")
+    assert (tmp_path / "dark-pool-trading.md").read_text() == "# content here"
+
+def test_inject_backlink_adds_link(tmp_path):
+    note_path = tmp_path / "fundamental-analysis.md"
+    note_path.write_text("# Fundamental Analysis\n\n## Related Notes\n- [[some-other-note]]\n")
+    inject_backlink(str(note_path), "dark-pool-trading")
+    content = note_path.read_text()
+    assert "[[dark-pool-trading]]" in content
+
+def test_inject_backlink_creates_section_if_missing(tmp_path):
+    note_path = tmp_path / "fundamental-analysis.md"
+    note_path.write_text("# Fundamental Analysis\n\nSome content.\n")
+    inject_backlink(str(note_path), "dark-pool-trading")
+    content = note_path.read_text()
+    assert "## Related Notes" in content
+    assert "[[dark-pool-trading]]" in content
+
+def test_inject_backlink_skips_duplicate(tmp_path):
+    note_path = tmp_path / "fundamental-analysis.md"
+    note_path.write_text("# Fundamental Analysis\n\n## Related Notes\n- [[dark-pool-trading]]\n")
+    inject_backlink(str(note_path), "dark-pool-trading")
+    content = note_path.read_text()
+    assert content.count("[[dark-pool-trading]]") == 1
