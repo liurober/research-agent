@@ -38,3 +38,39 @@ def test_find_related_notes_excludes_current(tmp_path):
     (tmp_path / "dark-pool.md").write_text("# Dark Pool")
     result = find_related_notes(str(tmp_path), exclude_slug="dark-pool")
     assert result == ["fundamental-analysis"]
+
+from obsidian_writer import build_note_content
+
+def test_build_note_content_contains_topic():
+    note = build_note_content(
+        topic="Dark Pool Trading",
+        date="2026-05-09",
+        tags=["finance", "trading", "markets"],
+        summary="Dark pools are private exchanges for trading securities.",
+        key_concepts=["hidden liquidity", "institutional trading", "price impact"],
+        sources=[("Dark Pools Explained", "https://example.com/dark-pools")],
+        notebook_url="https://notebooklm.google.com/notebook/abc123",
+        downloads_dir="~/Research/Finance/dark-pool-trading/",
+        related_slugs=["fundamental-analysis"],
+    )
+    assert "# Dark Pool Trading" in note
+    assert "dark pools are private exchanges" in note.lower()
+    assert "hidden liquidity" in note
+    assert "[[fundamental-analysis]]" in note
+    assert "https://notebooklm.google.com/notebook/abc123" in note
+    assert "finance" in note
+    assert "2026-05-09" in note
+
+def test_build_note_content_no_related_notes():
+    note = build_note_content(
+        topic="Quantum Computing",
+        date="2026-05-09",
+        tags=["technology", "quantum"],
+        summary="Quantum computing uses quantum mechanics.",
+        key_concepts=["superposition", "entanglement"],
+        sources=[("Intro to Quantum", "https://example.com/quantum")],
+        notebook_url="https://notebooklm.google.com/notebook/xyz",
+        downloads_dir="~/Research/Technology/quantum-computing/",
+        related_slugs=[],
+    )
+    assert "## Related Notes" not in note
