@@ -20,3 +20,21 @@ def test_resolve_domain_folder_returns_existing(tmp_path):
     (tmp_path / "Finance").mkdir()
     folder = resolve_domain_folder(str(tmp_path), "Finance")
     assert folder == str(tmp_path / "Finance")
+
+from obsidian_writer import find_related_notes
+
+def test_find_related_notes_empty_folder(tmp_path):
+    assert find_related_notes(str(tmp_path)) == []
+
+def test_find_related_notes_returns_md_stems(tmp_path):
+    (tmp_path / "fundamental-analysis.md").write_text("# Fundamental Analysis")
+    (tmp_path / "dark-pool.md").write_text("# Dark Pool")
+    (tmp_path / "notes.txt").write_text("not a note")  # should be ignored
+    result = find_related_notes(str(tmp_path))
+    assert sorted(result) == ["dark-pool", "fundamental-analysis"]
+
+def test_find_related_notes_excludes_current(tmp_path):
+    (tmp_path / "fundamental-analysis.md").write_text("# Fundamental Analysis")
+    (tmp_path / "dark-pool.md").write_text("# Dark Pool")
+    result = find_related_notes(str(tmp_path), exclude_slug="dark-pool")
+    assert result == ["fundamental-analysis"]
